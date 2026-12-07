@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mine opgaver</title>
+<meta name="claude:search" content="En enkel opgave-app til mobil og pc, hvor man skriver opgaver ind i kategorierne I dag, Denne uge og Længere sigt. Opgaverne i I dag og Denne uge står i prioriteret rækkefølge, som man ændrer med op- og ned-knapper. Man trykker på en opgave for at strege den over, og to fremskridtsringe viser hvor meget der er klaret i dag og i denne uge. Ligner en to-do-liste eller tjekliste med farvet top.">
+<meta name="theme-color" content="#e8553d">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: venlig og rolig, en lommebog man åbner i sengen om aftenen
+   IDEA: en afrivningsblok med prioriterede tjeklister for dagen og ugen
+   PICTURE: selve listen; tomatrød top med to fremskridtsringe
+   COLOUR and TYPE: tomat #e8553d, blæk #23212b, varm hvid; Manrope
+   LAYOUT: top med titel og ringe, faner, lister, fast tilføj-felt nederst */
+:root{color-scheme:light dark;
+--bg:light-dark(#f7f5f2,#16151b);--card:light-dark(#ffffff,#211f28);--ink:light-dark(#23212b,#f1eff4);
+--mute:light-dark(#6f6b78,#a39fae);--line:light-dark(#e7e3de,#33303c);--acc:#e8553d;
+--dag:#3a6df0;--uge:#d98a00;--lang:#8a5cd6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--dag);outline-offset:2px}
+.top{background:var(--acc);color:#fff;padding:calc(env(safe-area-inset-top) + 22px) max(5vw,18px) 22px}
+.top .in{max-width:680px;margin:0 auto}
+.top h1{margin:0;font-size:clamp(30px,7vw,44px);line-height:1.05;font-weight:800;letter-spacing:-.02em}
+.rings{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+.rg{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.14);border-radius:16px;padding:10px 12px}
+.ring{flex:none;width:64px;height:64px;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:8}
+.ring .bgc{stroke:rgba(255,255,255,.3)}
+.ring .fg{stroke:#fff;stroke-linecap:round;transition:stroke-dashoffset .5s ease}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:16px;font-weight:800}
+.rg strong{display:block;font-size:16px;line-height:1.2}
+.rg span{font-size:14px;opacity:.92}
+.wrap{max-width:680px;margin:0 auto;padding:0 max(4vw,14px) calc(150px + env(safe-area-inset-bottom))}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:16px 0 6px;scrollbar-width:none}
+.tabs button{flex:none;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:9px 16px;min-height:44px;font-weight:700;font-size:15px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs .n{font-weight:500;opacity:.7;margin-inline-start:4px}
+section{margin-top:18px}
+section h2{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:800;margin:0 0 8px;color:var(--mute)}
+section h2 i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+section h2 span{margin-inline-start:auto;font-weight:500;font-size:14px}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border-radius:16px;border:1px solid var(--line);overflow:hidden}
+li{display:flex;align-items:center;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+.t{flex:1;display:flex;align-items:center;gap:12px;text-align:start;background:none;border:0;padding:14px 4px 14px 14px;min-height:58px}
+.box{flex:none;width:26px;height:26px;border-radius:8px;border:2px solid var(--c);display:grid;place-items:center;transition:background .2s}
+.box svg{width:16px;height:16px;stroke:#fff;stroke-width:3;fill:none;opacity:0}
+.nr{flex:none;font-weight:800;font-size:15px;color:var(--c);width:1.4em;text-align:end}
+.txt{font-size:17px;overflow-wrap:anywhere;position:relative}
+.txt::after{content:"";position:absolute;left:0;top:55%;height:2px;width:0;background:var(--mute);transition:width .3s ease}
+li.done .box{background:var(--c)}
+li.done .box svg{opacity:1}
+li.done .txt,li.done .nr{color:var(--mute)}
+li.done .txt::after{width:100%}
+.ud{flex:none;display:flex;flex-direction:column}
+.ud button{width:40px;height:29px;border:0;background:none;color:var(--mute);display:grid;place-items:center}
+.ud button:disabled{opacity:.25;cursor:default}
+.ud svg,.more svg{width:18px;height:18px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.more{flex:none;width:44px;height:58px;border:0;background:none;color:var(--mute);display:grid;place-items:center}
+.more svg{stroke-width:3.4}
+.more[aria-expanded=true]{color:var(--ink)}
+li.mv{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:2px 14px 14px 52px;border-top:0}
+li.mv small{width:100%;color:var(--mute);font-size:13px}
+li.mv button{border:1.5px solid var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);border-radius:999px;padding:6px 12px;min-height:40px;font-size:14px;font-weight:700}
+li.mv .rm{--c:#c4372a;margin-inline-start:auto}
+.empty{padding:16px;color:var(--mute);font-size:15px}
+.clear{display:block;margin:22px auto 0;border:0;background:none;color:var(--mute);text-decoration:underline;min-height:44px;font-size:15px}
+.note{text-align:center;color:var(--mute);font-size:13px;margin-top:10px}
+form{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px max(4vw,14px) calc(12px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px rgba(0,0,0,.08)}
+.fin{max-width:680px;margin:0 auto}
+.row{display:flex;gap:8px}
+form input{flex:1;font-size:16px;padding:12px 14px;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg)}
+.add{flex:none;border:0;border-radius:12px;background:var(--acc);color:#fff;font-weight:800;padding:0 18px;min-height:48px}
+.cats{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.cats button{border:1.5px solid var(--line);background:none;border-radius:999px;padding:6px 12px;min-height:40px;font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px}
+.cats button i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.cats button[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:12px;transition:.25s;font-size:15px;max-width:92vw}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{border:0;background:none;color:var(--acc);font-weight:800;min-height:40px;padding:0 10px}
+@media(max-width:380px){.rg{flex-direction:column;align-items:flex-start;gap:6px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <h1>Mine opgaver</h1>
+    <div class="rings" id="rings"></div>
+  </div>
+</header>
+<main class="wrap">
+  <nav class="tabs" id="tabs" aria-label="Vis kategori"></nav>
+  <div id="list"></div>
+  <button class="clear" id="clear" type="button" hidden>Ryd udførte opgaver</button>
+  <p class="note" id="note" hidden>Eksempel-opgaver. Slet dem, når du er klar.</p>
+</main>
+<form id="f" autocomplete="off">
+  <div class="fin">
+    <div class="row">
+      <input id="inp" placeholder="Ny opgave…" aria-label="Ny opgave" maxlength="200" enterkeyhint="done">
+      <button class="add" type="submit">Tilføj</button>
+    </div>
+    <div class="cats" id="cats" role="group" aria-label="Kategori"></div>
+  </div>
+</form>
+<div class="toast" id="toast" role="status"><span id="tmsg"></span><button type="button" id="undo">Fortryd</button></div>
+<script>
+{
+const CATS=[{id:'dag',name:'I dag',c:'var(--dag)',pri:true},{id:'uge',name:'Denne uge',c:'var(--uge)',pri:true},{id:'lang',name:'Længere sigt',c:'var(--lang)',pri:false}];
+const CAT=Object.fromEntries(CATS.map(c=>[c.id,c]));
+const KEY='mine-opgaver-v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+let st={tasks:[],view:'alle',cat:'dag',sample:false};
+let raw=null;
+try{raw=localStorage.getItem(KEY);if(raw)st=Object.assign(st,JSON.parse(raw))}catch(e){}
+if(!raw){
+  const mk=(t,c,d,o)=>({id:uid()+o,t,c,d,o,at:Date.now()});
+  st.tasks=[mk('Ring til tandlægen','dag',false,1),mk('Handle ind til aftensmad','dag',true,2),mk('Gå en tur på 30 min','dag',false,3),mk('Svar på mails','uge',false,1),mk('Rydde op i garagen','uge',false,2),mk('Lære at lave apps','lang',false,1)];
+  st.sample=true;
+}
+// Ældre versioner havde kategorien "Nu": de opgaver flyttes ind i I dag, øverst.
+const nextO=c=>Math.max(0,...st.tasks.filter(x=>x.c===c).map(x=>x.o||0))+1;
+st.tasks.forEach((x,i)=>{if(x.c==='nu'){x.c='dag';x.o=-1000+i}});
+CATS.forEach(c=>{st.tasks.filter(x=>x.c===c.id).sort((a,b)=>(a.o??1e9)-(b.o??1e9)||a.at-b.at).forEach((x,i)=>x.o=i+1)});
+if(!CAT[st.view]&&st.view!=='alle')st.view='alle';
+if(!CAT[st.cat])st.cat='dag';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+save();
+const ic=d=>`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+const check='<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const up=ic('M6 15l6-6 6 6'),down=ic('M6 9l6 6 6-6'),dots=ic('M5 12h.01M12 12h.01M19 12h.01');
+let open=null,undoFn=null,tmr=null;
+function toast(msg,fn){$('tmsg').textContent=msg;undoFn=fn;$('toast').classList.add('on');clearTimeout(tmr);tmr=setTimeout(()=>{$('toast').classList.remove('on');undoFn=null},5000)}
+const inCat=c=>st.tasks.filter(x=>x.c===c).sort((a,b)=>a.d-b.d||a.o-b.o);
+function ring(c){
+  const T=st.tasks.filter(x=>x.c===c.id),d=T.filter(x=>x.d).length,p=T.length?Math.round(d/T.length*100):0,C=2*Math.PI*28;
+  return `<div class="rg"><div class="ring"><svg viewBox="0 0 64 64"><circle class="bgc" cx="32" cy="32" r="28"/><circle class="fg" cx="32" cy="32" r="28" style="stroke-dasharray:${C};stroke-dashoffset:${C*(1-p/100)}"/></svg><b>${p}%</b></div><div><strong>${c.name}</strong><span>${T.length?`${d} af ${T.length} klaret`:'Ingen opgaver'}</span></div></div>`;
+}
+function row(x,c,i,n){
+  const ud=c.pri&&!x.d?`<div class="ud"><button type="button" data-a="up" aria-label="Højere prioritet" ${i===0?'disabled':''}>${up}</button><button type="button" data-a="dn" aria-label="Lavere prioritet" ${i===n-1?'disabled':''}>${down}</button></div>`:'';
+  const nr=c.pri?`<span class="nr">${x.d?'':i+1+'.'}</span>`:'';
+  let h=`<li class="${x.d?'done':''}" data-id="${esc(x.id)}"><button type="button" class="t" data-a="tog" aria-pressed="${x.d}"><span class="box">${check}</span>${nr}<span class="txt">${esc(x.t)}</span></button>${ud}<button type="button" class="more" data-a="more" aria-expanded="${open===x.id}" aria-label="Flere valg for ${esc(x.t)}">${dots}</button></li>`;
+  if(open===x.id)h+=`<li class="mv" data-id="${esc(x.id)}"><small>Flyt til:</small>${CATS.filter(o=>o.id!==x.c).map(o=>`<button type="button" data-a="to" data-to="${o.id}" style="--c:${o.c}">${o.name}</button>`).join('')}<button type="button" class="rm" data-a="del">Slet</button></li>`;
+  return h;
+}
+function render(){
+  const T=st.tasks;
+  $('rings').innerHTML=CATS.filter(c=>c.pri).map(ring).join('');
+  const tabs=[{id:'alle',name:'Alle',n:T.filter(x=>!x.d).length},...CATS.map(c=>({id:c.id,name:c.name,n:T.filter(x=>x.c===c.id&&!x.d).length}))];
+  $('tabs').innerHTML=tabs.map(t=>`<button type="button" data-v="${t.id}" aria-pressed="${st.view===t.id}">${t.name}<span class="n">${t.n}</span></button>`).join('');
+  const shown=st.view==='alle'?CATS:CATS.filter(c=>c.id===st.view);
+  $('list').innerHTML=shown.map(c=>{
+    const items=inCat(c.id),left=items.filter(x=>!x.d);
+    return `<section style="--c:${c.c}"><h2><i></i>${c.name}<span>${items.length?left.length+' tilbage':''}</span></h2><ul>${items.length?items.map(x=>row(x,c,left.indexOf(x),left.length)).join(''):`<li class="empty">Ingen opgaver her endnu.</li>`}</ul></section>`;
+  }).join('');
+  $('cats').innerHTML=CATS.map(c=>`<button type="button" data-c="${c.id}" style="--c:${c.c}" aria-pressed="${st.cat===c.id}"><i></i>${c.name}</button>`).join('');
+  $('clear').hidden=!T.some(x=>x.d);$('note').hidden=!st.sample;
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;st.view=b.dataset.v;if(st.view!=='alle')st.cat=st.view;open=null;save();render()});
+$('cats').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;st.cat=b.dataset.c;save();render();$('inp').focus()});
+$('list').addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
+  const a=b.dataset.a,id=b.closest('li').dataset.id,i=st.tasks.findIndex(x=>x.id===id);if(i<0)return;
+  const t=st.tasks[i];
+  if(a==='more'){open=open===id?null:id;render();return}
+  if(a==='up'||a==='dn'){
+    const left=inCat(t.c).filter(x=>!x.d),k=left.indexOf(t),o=left[a==='up'?k-1:k+1];
+    if(o){[t.o,o.o]=[o.o,t.o];save();render();const nb=document.querySelector(`li[data-id="${CSS.escape(id)}"] [data-a="${a}"]`);if(nb&&!nb.disabled)nb.focus()}
+    return;
+  }
+  open=null;
+  if(a==='tog'){t.d=!t.d;save();render()}
+  else if(a==='to'){const from=t.c,fo=t.o,to=b.dataset.to;t.o=nextO(to);t.c=to;save();render();toast('Flyttet til '+CAT[to].name,()=>{t.c=from;t.o=fo;save();render()})}
+  else if(a==='del'){st.tasks.splice(i,1);if(!st.tasks.length)st.sample=false;save();render();toast('Opgave slettet',()=>{st.tasks.splice(i,0,t);save();render()})}
+});
+$('clear').addEventListener('click',()=>{const before=st.tasks.slice();st.tasks=st.tasks.filter(x=>!x.d);save();render();toast('Udførte opgaver ryddet',()=>{st.tasks=before;save();render()})});
+$('undo').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('toast').classList.remove('on')});
+$('f').addEventListener('submit',e=>{
+  e.preventDefault();const t=$('inp').value.trim();if(!t)return;
+  st.tasks.push({id:uid(),t,c:st.cat,d:false,o:nextO(st.cat),at:Date.now()});
+  $('inp').value='';save();render();
+});
+render();
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude\.ai$|claudeusercontent/.test(location.hostname)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+}
+</script>
+</body>
+</html>
