@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mine opgaver</title>
-<meta name="claude:search" content="En enkel opgave-app til mobil og pc, hvor man skriver opgaver ind i kategorierne I dag, Denne uge og Længere sigt. Opgaverne i I dag og Denne uge står i prioriteret rækkefølge, som man ændrer med op- og ned-knapper. Man trykker på en opgave for at strege den over, og to fremskridtsringe viser hvor meget der er klaret i dag og i denne uge. Ligner en to-do-liste eller tjekliste med farvet top.">
+<meta name="claude:search" content="En enkel opgave-app til mobil og pc, hvor man skriver opgaver ind i kategorierne I dag, I morgen, Denne uge og Længere sigt. Opgaver i I morgen rykker selv over i I dag, når datoen skifter. Opgaverne står i prioriteret rækkefølge, som man ændrer med op- og ned-knapper. Man trykker på en opgave for at strege den over, og to fremskridtsringe viser hvor meget der er klaret i dag og i denne uge. Ligner en to-do-liste eller tjekliste med farvet top.">
 <meta name="theme-color" content="#e8553d">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -20,7 +20,7 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#f7f5f2,#16151b);--card:light-dark(#ffffff,#211f28);--ink:light-dark(#23212b,#f1eff4);
 --mute:light-dark(#6f6b78,#a39fae);--line:light-dark(#e7e3de,#33303c);--acc:#e8553d;
---dag:#3a6df0;--uge:#d98a00;--lang:#8a5cd6}
+--dag:#3a6df0;--morgen:#0e9aa7;--uge:#d98a00;--lang:#8a5cd6}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -117,7 +117,7 @@ form input{flex:1;font-size:16px;padding:12px 14px;min-height:48px;border-radius
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><button type="button" id="undo">Fortryd</button></div>
 <script>
 {
-const CATS=[{id:'dag',name:'I dag',c:'var(--dag)',pri:true},{id:'uge',name:'Denne uge',c:'var(--uge)',pri:true},{id:'lang',name:'Længere sigt',c:'var(--lang)',pri:false}];
+const CATS=[{id:'dag',name:'I dag',c:'var(--dag)',pri:true,ring:true},{id:'morgen',name:'I morgen',c:'var(--morgen)',pri:true},{id:'uge',name:'Denne uge',c:'var(--uge)',pri:true,ring:true},{id:'lang',name:'Længere sigt',c:'var(--lang)',pri:false}];
 const CAT=Object.fromEntries(CATS.map(c=>[c.id,c]));
 const KEY='mine-opgaver-v1';
 const $=id=>document.getElementById(id);
@@ -137,13 +137,23 @@ st.tasks.forEach((x,i)=>{if(x.c==='nu'){x.c='dag';x.o=-1000+i}});
 CATS.forEach(c=>{st.tasks.filter(x=>x.c===c.id).sort((a,b)=>(a.o??1e9)-(b.o??1e9)||a.at-b.at).forEach((x,i)=>x.o=i+1)});
 if(!CAT[st.view]&&st.view!=='alle')st.view='alle';
 if(!CAT[st.cat])st.cat='dag';
+// Datoer i lokal tid. Opgaver i "I morgen" husker hvilken dag de er planlagt til.
+const dayStr=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const setCat=(t,c)=>{t.c=c;if(c==='morgen')t.day=dayStr(1);else delete t.day};
+st.tasks.forEach(x=>{if(x.c==='morgen'&&!x.day)x.day=dayStr(1)});
+function rollover(){
+  const due=st.tasks.filter(x=>x.c==='morgen'&&x.day<=dayStr(0)).sort((a,b)=>a.d-b.d||a.o-b.o);
+  due.forEach(x=>{x.o=nextO('dag');setCat(x,'dag')});
+  return due.length;
+}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const rolled=rollover();
 save();
 const ic=d=>`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 const check='<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const up=ic('M6 15l6-6 6 6'),down=ic('M6 9l6 6 6-6'),dots=ic('M5 12h.01M12 12h.01M19 12h.01');
 let open=null,undoFn=null,tmr=null;
-function toast(msg,fn){$('tmsg').textContent=msg;undoFn=fn;$('toast').classList.add('on');clearTimeout(tmr);tmr=setTimeout(()=>{$('toast').classList.remove('on');undoFn=null},5000)}
+function toast(msg,fn){$('tmsg').textContent=msg;undoFn=fn;$('undo').hidden=!fn;$('toast').classList.add('on');clearTimeout(tmr);tmr=setTimeout(()=>{$('toast').classList.remove('on');undoFn=null},5000)}
 const inCat=c=>st.tasks.filter(x=>x.c===c).sort((a,b)=>a.d-b.d||a.o-b.o);
 function ring(c){
   const T=st.tasks.filter(x=>x.c===c.id),d=T.filter(x=>x.d).length,p=T.length?Math.round(d/T.length*100):0,C=2*Math.PI*28;
@@ -158,7 +168,7 @@ function row(x,c,i,n){
 }
 function render(){
   const T=st.tasks;
-  $('rings').innerHTML=CATS.filter(c=>c.pri).map(ring).join('');
+  $('rings').innerHTML=CATS.filter(c=>c.ring).map(ring).join('');
   const tabs=[{id:'alle',name:'Alle',n:T.filter(x=>!x.d).length},...CATS.map(c=>({id:c.id,name:c.name,n:T.filter(x=>x.c===c.id&&!x.d).length}))];
   $('tabs').innerHTML=tabs.map(t=>`<button type="button" data-v="${t.id}" aria-pressed="${st.view===t.id}">${t.name}<span class="n">${t.n}</span></button>`).join('');
   const shown=st.view==='alle'?CATS:CATS.filter(c=>c.id===st.view);
@@ -183,17 +193,21 @@ $('list').addEventListener('click',e=>{
   }
   open=null;
   if(a==='tog'){t.d=!t.d;save();render()}
-  else if(a==='to'){const from=t.c,fo=t.o,to=b.dataset.to;t.o=nextO(to);t.c=to;save();render();toast('Flyttet til '+CAT[to].name,()=>{t.c=from;t.o=fo;save();render()})}
+  else if(a==='to'){const from=t.c,fo=t.o,fd=t.day,to=b.dataset.to;t.o=nextO(to);setCat(t,to);save();render();toast('Flyttet til '+CAT[to].name,()=>{t.c=from;t.o=fo;if(fd)t.day=fd;else delete t.day;save();render()})}
   else if(a==='del'){st.tasks.splice(i,1);if(!st.tasks.length)st.sample=false;save();render();toast('Opgave slettet',()=>{st.tasks.splice(i,0,t);save();render()})}
 });
 $('clear').addEventListener('click',()=>{const before=st.tasks.slice();st.tasks=st.tasks.filter(x=>!x.d);save();render();toast('Udførte opgaver ryddet',()=>{st.tasks=before;save();render()})});
 $('undo').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('toast').classList.remove('on')});
 $('f').addEventListener('submit',e=>{
   e.preventDefault();const t=$('inp').value.trim();if(!t)return;
-  st.tasks.push({id:uid(),t,c:st.cat,d:false,o:nextO(st.cat),at:Date.now()});
+  const nt={id:uid(),t,d:false,o:nextO(st.cat),at:Date.now()};setCat(nt,st.cat);st.tasks.push(nt);
   $('inp').value='';save();render();
 });
 render();
+if(rolled)toast(rolled===1?'1 opgave fra i morgen er nu i I dag':rolled+' opgaver fra i morgen er nu i I dag',null);
+const tick=()=>{const n=rollover();if(n){save();render();toast(n===1?'1 opgave fra i morgen er nu i I dag':n+' opgaver fra i morgen er nu i I dag',null)}};
+setInterval(tick,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude\.ai$|claudeusercontent/.test(location.hostname)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
 </script>
